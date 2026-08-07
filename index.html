@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vowel Quest Arcade</title>
+<style>
+:root{
+  --bg:#07111f;--panel:#12233d;--panel2:#1b355a;--text:#f8fafc;--muted:#cbd5e1;
+  --yellow:#facc15;--green:#22c55e;--red:#ef4444;--blue:#38bdf8;--purple:#a78bfa;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:Arial,Helvetica,sans-serif;background:
+  radial-gradient(circle at top,#203b66,#07111f 58%,#030712);
+  color:var(--text);min-height:100vh;
+}
+.wrap{max-width:1100px;margin:auto;padding:16px}
+h1{text-align:center;font-size:clamp(2.2rem,5vw,4rem);margin:8px 0}
+.subtitle{text-align:center;color:var(--muted);margin-bottom:14px}
+.topbar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+.pill,select,button{
+  border-radius:14px;border:2px solid #365273;background:#0f172a;color:white;
+  padding:9px 12px;font-weight:800
+}
+button{cursor:pointer}
+.panel{
+  background:rgba(18,35,61,.96);border:2px solid #38567f;border-radius:22px;
+  padding:18px;box-shadow:0 18px 45px rgba(0,0,0,.35)
+}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{
+  min-height:180px;text-align:left;border:0;border-radius:20px;padding:18px;color:#fff;
+  transition:.15s transform,.15s filter
+}
+.card:hover{transform:translateY(-3px);filter:brightness(1.08)}
+.card b{display:block;font-size:1.5rem;margin-bottom:8px}
+.card span{font-size:.95rem;line-height:1.4}
+.maze{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.runner{background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.space{background:linear-gradient(135deg,#7c3aed,#db2777)}
+.teacher{background:linear-gradient(135deg,#475569,#0f172a)}
+.hidden{display:none!important}
+.gameShell{text-align:center}
+.prompt{font-size:1.05rem;color:#dbeafe;margin:6px 0 12px}
+canvas{
+  width:100%;max-width:900px;aspect-ratio:16/9;background:#020617;border:3px solid #526d92;
+  border-radius:18px;display:block;margin:0 auto;touch-action:none
+}
+.controls{
+  display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px
+}
+.ctrl{
+  min-width:64px;min-height:52px;font-size:1.15rem;background:#23395d;border-color:#5876a2
+}
+.primary{background:var(--yellow);color:#111827;border:0}
+.secondary{background:#475569;border:0}
+.touchPad{
+  display:grid;grid-template-columns:64px 64px 64px;grid-template-rows:52px 52px 52px;
+  justify-content:center;gap:5px;margin-top:10px
+}
+.touchPad button{font-size:1.3rem}
+.touchPad .up{grid-column:2}.touchPad .left{grid-column:1;grid-row:2}
+.touchPad .down{grid-column:2;grid-row:2}.touchPad .right{grid-column:3;grid-row:2}
+.teacherGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.editor{background:#0f172a;border:2px solid #334155;border-radius:15px;padding:12px}
+.editor textarea{width:100%;min-height:90px;background:#111827;color:#fff;border:1px solid #64748b;border-radius:9px;padding:8px}
+.note{color:#cbd5e1;font-size:.9rem;margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎮 Vowel Quest Arcade</h1>
+  <div class="subtitle">Playable short & long vowel games — move, jump, shoot, collect!</div>
+
+  <div class="topbar">
+    <span class="pill">⭐ Score: <span id="score">0</span></span>
+    <span class="pill">❤️ Lives: <span id="lives">3</span></span>
+    <span class="pill">🏆 High: <span id="high">0</span></span>
+    <label class="pill">Grade:
+      <select id="gradeSelect">
+        <option value="K-1">K–1</option>
+        <option value="2">Grade 2</option>
+        <option value="3">Grade 3</option>
+      </select>
+    </label>
+  </div>
+
+  <section id="menu" class="panel">
+    <div class="menu">
+      <button class="card maze" onclick="startMaze()">
+        <b>🟡 Vowel Maze</b>
+        <span>Use arrow keys/WASD or touch controls. Collect dots, avoid the red chaser, and physically move to the correct vowel word.</span>
+      </button>
+      <button class="card runner" onclick="startRunner()">
+        <b>🏃 Vowel Runner</b>
+        <span>Run and jump over obstacles. Land on the platform carrying the word that matches the target vowel sound.</span>
+      </button>
+      <button class="card space" onclick="startSpace()">
+        <b>🚀 Space Defender</b>
+        <span>Move your ship and fire lasers at the falling word asteroid that matches the target sound.</span>
+      </button>
+      <button class="card teacher" onclick="openTeacher()">
+        <b>🧑‍🏫 Teacher Word Editor</b>
+        <span>Edit short and long vowel word lists for each grade. Changes save in this browser.</span>
+      </button>
+    </div>
+    <div class="note">Keyboard: arrows or WASD. Space = jump/shoot. Touch controls appear below each game.</div>
+  </section>
+
+  <section id="gamePanel" class="panel hidden">
+    <div class="gameShell">
+      <div id="gameTitle" style="font-size:1.35rem;font-weight:900"></div>
+      <div id="prompt" class="prompt"></div>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+      <div id="touchControls"></div>
+      <div class="controls">
+        <button class="secondary" onclick="backToMenu()">⬅ Arcade Menu</button>
+        <button class="primary" onclick="restartCurrent()">↻ Restart Game</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="teacherPanel" class="panel hidden">
+    <h2>Teacher Word Editor</h2>
+    <div class="note">Select a grade first, then edit comma-separated word lists.</div>
+    <div id="teacherGrid" class="teacherGrid"></div>
+    <div class="controls">
+      <button class="primary" onclick="saveTeacherWords()">💾 Save</button>
+      <button class="secondary" onclick="resetTeacherWords()">↩ Reset Built-ins</button>
+      <button class="secondary" onclick="backToMenu()">⬅ Arcade Menu</button>
+    </div>
+    <div id="teacherMsg" class="note"></div>
+  </section>
+</div>
+
+<script>
+const DEFAULT_BANKS={
+"K-1":{
+ short:{a:["cat","map","hat","jam","bag"],e:["bed","hen","jet","web","pen"],i:["pig","sit","fish","lip","pin"],o:["hot","fox","log","pot","top"],u:["sun","cup","bug","mud","run"]},
+ long:{a:["cake","game","gate","rain","day"],e:["feet","tree","seed","bee","see"],i:["bike","kite","time","five","ride"],o:["home","boat","rope","nose","go"],u:["cube","mule","tune","use","June"]}
+},
+"2":{
+ short:{a:["stamp","crab","plant","black","track"],e:["shell","dress","step","chest","fresh"],i:["grin","clip","brick","stick","swim"],o:["frog","shop","clock","spot","block"],u:["truck","drum","plum","brush","stuck"]},
+ long:{a:["plane","train","paint","snail","brave"],e:["green","beach","sleep","team","sweet"],i:["smile","slide","light","night","drive"],o:["snow","road","stone","float","close"],u:["flute","music","cute","tube","huge"]}
+},
+"3":{
+ short:{a:["scratch","branch","clamp","flash","grand"],e:["stretch","fresh","blend","chest","shelf"],i:["twist","print","split","drift","thick"],o:["strong","flock","pond","prompt","chomp"],u:["crust","trust","stump","brush","clump"]},
+ long:{a:["escape","railway","display","remain","training"],e:["teacher","season","complete","repeat","freedom"],i:["sunrise","inside","bright","silent","climate"],o:["remote","coastline","floating","moment","stone"],u:["student","music","future","human","unit"]}
+}};
+
+let banks=JSON.parse(localStorage.getItem("vowelQuestBanks")||JSON.stringify(DEFAULT_BANKS));
+let canvas=document.getElementById("gameCanvas"),ctx=canvas.getContext("2d");
+let game=null,raf=null,keys={},score=0,lives=3,high=Number(localStorage.getItem("vowelQuestHigh")||0);
+let currentMode="";
+document.getElementById("high").textContent=high;
+document.getElementById("gradeSelect").value=localStorage.getItem("vowelQuestGrade")||"K-1";
+document.getElementById("gradeSelect").onchange=()=>localStorage.setItem("vowelQuestGrade",grade());
+
+function grade(){return document.getElementById("gradeSelect").value}
+function rand(a){return a[Math.floor(Math.random()*a.length)]}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function flatten(type){
+ const b=banks[grade()][type];
+ return Object.entries(b).flatMap(([v,arr])=>arr.map(word=>({word,vowel:v,type})));
+}
+function updateHUD(){
+ document.getElementById("score").textContent=score;
+ document.getElementById("lives").textContent=lives;
+ if(score>high){high=score;localStorage.setItem("vowelQuestHigh",high);document.getElementById("high").textContent=high}
+}
+function show(id){
+ ["menu","gamePanel","teacherPanel"].forEach(x=>document.getElementById(x).classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+}
+function stopGame(){if(raf)cancelAnimationFrame(raf);raf=null;game=null;keys={}}
+function backToMenu(){stopGame();show("menu")}
+function restartCurrent(){if(currentMode==="maze")startMaze();if(currentMode==="runner")startRunner();if(currentMode==="space")startSpace()}
+function startBase(title,prompt){
+ stopGame();score=0;lives=3;updateHUD();show("gamePanel");
+ document.getElementById("gameTitle").textContent=title;
+ document.getElementById("prompt").textContent=prompt;
+}
+function targetPrompt(){
+ let type=rand(["short","long"]),vowel=rand(["a","e","i","o","u"]);
+ return {type,vowel,label:`Find a ${type.toUpperCase()} ${vowel.toUpperCase()} word`};
+}
+function correctWord(t){return rand(banks[grade()][t.type][t.vowel])}
+function decoys(t,n){
+ let pool=[...flatten("short"),...flatten("long")].filter(x=>!(x.type===t.type&&x.vowel===t.vowel));
+ return shuffle(pool).slice(0,n).map(x=>x.word);
+}
+function loseLife(msg){
+ lives--;updateHUD();document.getElementById("prompt").textContent=msg;
+ if(lives<=0){game.over=true;setTimeout(()=>{document.getElementById("prompt").textContent=`Game over — score ${score}. Press Restart to try again.`},150)}
+}
+function winPoints(n,msg){
+ score+=n;updateHUD();document.getElementById("prompt").textContent=msg;
+}
+window.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();
+});
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+function setTouchButtons(mode){
+ const holder=document.getElementById("touchControls");
+ if(mode==="space"){
+  holder.innerHTML=`<div class="controls">
+   <button class="ctrl" ontouchstart="touchKey('arrowleft',true)" ontouchend="touchKey('arrowleft',false)">⬅</button>
+   <button class="ctrl" ontouchstart="touchKey(' ',true)" ontouchend="touchKey(' ',false)">🔥</button>
+   <button class="ctrl" ontouchstart="touchKey('arrowright',true)" ontouchend="touchKey('arrowright',false)">➡</button></div>`;
+ }else if(mode==="runner"){
+  holder.innerHTML=`<div class="controls">
+   <button class="ctrl" ontouchstart="touchKey('arrowleft',true)" ontouchend="touchKey('arrowleft',false)">⬅</button>
+   <button class="ctrl" ontouchstart="touchKey(' ',true)" ontouchend="touchKey(' ',false)">⬆ JUMP</button>
+   <button class="ctrl" ontouchstart="touchKey('arrowright',true)" ontouchend="touchKey('arrowright',false)">➡</button></div>`;
+ }else{
+  holder.innerHTML=`<div class="touchPad">
+   <button class="ctrl up" ontouchstart="tapDir('up')">⬆</button>
+   <button class="ctrl left" ontouchstart="tapDir('left')">⬅</button>
+   <button class="ctrl down" ontouchstart="tapDir('down')">⬇</button>
+   <button class="ctrl right" ontouchstart="tapDir('right')">➡</button></div>`;
+ }
+}
+function touchKey(k,v){keys[k]=v}
+function tapDir(d){if(game&&game.kind==="maze")game.pendingDir=d}
+
+/* ---------- MAZE GAME ---------- */
+function startMaze(){
+ currentMode="maze";let t=targetPrompt();
+ startBase("🟡 Vowel Maze",t.label+" — collect dots and reach the correct word.");
+ setTouchButtons("maze");
+ const map=[
+ "################",
+ "#..............#",
+ "#.####.##.####.#",
+ "#..............#",
+ "#.##.######.##.#",
+ "#..............#",
+ "#.####.##.####.#",
+ "#..............#",
+ "################"
+ ];
+ let spots=[[13,1],[2,5],[12,7]],cw=60,ch=60;
+ let words=shuffle([correctWord(t),...decoys(t,2)]);
+ game={
+  kind:"maze",target:t,map,cellW:cw,cellH:ch,
+  player:{x:1,y:1,dir:"right"},enemy:{x:14,y:7,dir:"left",tick:0},
+  words:spots.map((s,i)=>({x:s[0],y:s[1],word:words[i],taken:false})),
+  dots:new Set(),pendingDir:"right",moveTick:0,over:false
+ };
+ for(let y=0;y<map.length;y++)for(let x=0;x<map[y].length;x++)if(map[y][x]===".")game.dots.add(x+","+y);
+ function loop(){
+  if(!game||game.kind!=="maze")return;
+  updateMaze();drawMaze();raf=requestAnimationFrame(loop)
+ }loop();
+}
+function mazeWall(x,y){
+ if(!game.map[y]||!game.map[y][x])return true;
+ return game.map[y][x]==="#";
+}
+function dirFromKeys(){
+ if(keys["arrowup"]||keys["w"])return"up";
+ if(keys["arrowdown"]||keys["s"])return"down";
+ if(keys["arrowleft"]||keys["a"])return"left";
+ if(keys["arrowright"]||keys["d"])return"right";
+ return null;
+}
+function stepPos(p,d){
+ let q={x:p.x,y:p.y};
+ if(d==="up")q.y--;if(d==="down")q.y++;if(d==="left")q.x--;if(d==="right")q.x++;
+ return q;
+}
+function updateMaze(){
+ if(game.over)return;
+ game.moveTick++;
+ let kd=dirFromKeys();if(kd)game.pendingDir=kd;
+ if(game.moveTick%8===0){
+  let np=stepPos(game.player,game.pendingDir);
+  if(!mazeWall(np.x,np.y)){game.player=np;game.player.dir=game.pendingDir}
+  let key=game.player.x+","+game.player.y;
+  if(game.dots.has(key)){game.dots.delete(key);score+=1;updateHUD()}
+  for(let w of game.words){
+   if(!w.taken&&w.x===game.player.x&&w.y===game.player.y){
+    w.taken=true;
+    if(banks[grade()][game.target.type][game.target.vowel].includes(w.word)){
+      winPoints(25,`✅ ${w.word} matches! New target coming...`);
+      setTimeout(()=>{if(currentMode==="maze")startMazeRound()},500)
+    }else loseLife(`❌ ${w.word} does not match. Keep moving!`);
+   }
+  }
+  game.enemy.tick++;
+  if(game.enemy.tick%2===0){
+   let choices=shuffle(["up","down","left","right"]);
+   choices.sort((a,b)=>{
+    let A=stepPos(game.enemy,a),B=stepPos(game.enemy,b);
+    let da=Math.abs(A.x-game.player.x)+Math.abs(A.y-game.player.y);
+    let db=Math.abs(B.x-game.player.x)+Math.abs(B.y-game.player.y);
+    return da-db;
+   });
+   for(let d of choices){let p=stepPos(game.enemy,d);if(!mazeWall(p.x,p.y)){game.enemy=p;break}}
+  }
+  if(game.enemy.x===game.player.x&&game.enemy.y===game.player.y){
+    loseLife("👻 The chaser caught you! Resetting position.");
+    game.player={x:1,y:1,dir:"right"};game.enemy={x:14,y:7,dir:"left",tick:0};
+  }
+ }
+}
+function startMazeRound(){
+ if(!game||game.over)return;
+ let keepScore=score,keepLives=lives;
+ startMaze();score=keepScore;lives=keepLives;updateHUD();
+}
+function drawMaze(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ let sx=canvas.width/16,sy=canvas.height/9;
+ for(let y=0;y<9;y++)for(let x=0;x<16;x++){
+  if(game.map[y][x]==="#"){ctx.fillStyle="#132b50";ctx.fillRect(x*sx,y*sy,sx,sy)}
+  else{
+   ctx.fillStyle="#050a14";ctx.fillRect(x*sx,y*sy,sx,sy);
+   if(game.dots.has(x+","+y)){ctx.fillStyle="#fde68a";ctx.beginPath();ctx.arc(x*sx+sx/2,y*sy+sy/2,4,0,Math.PI*2);ctx.fill()}
+  }
+ }
+ ctx.font=`bold ${Math.min(sx,sy)*0.28}px Arial`;ctx.textAlign="center";ctx.textBaseline="middle";
+ for(let w of game.words)if(!w.taken){
+  ctx.fillStyle=banks[grade()][game.target.type][game.target.vowel].includes(w.word)?"#22c55e":"#94a3b8";
+  ctx.fillRect(w.x*sx+4,w.y*sy+8,sx-8,sy-16);
+  ctx.fillStyle="#08111f";ctx.fillText(w.word,w.x*sx+sx/2,w.y*sy+sy/2);
+ }
+ ctx.font=`${Math.min(sx,sy)*0.55}px Arial`;ctx.fillStyle="#facc15";ctx.fillText("●",game.player.x*sx+sx/2,game.player.y*sy+sy/2);
+ ctx.fillStyle="#ef4444";ctx.fillText("👾",game.enemy.x*sx+sx/2,game.enemy.y*sy+sy/2);
+}
+
+/* ---------- RUNNER ---------- */
+function startRunner(){
+ currentMode="runner";let t=targetPrompt();
+ startBase("🏃 Vowel Runner",t.label+" — run and jump onto the correct word platform.");
+ setTouchButtons("runner");
+ const cw=correctWord(t),opts=shuffle([cw,...decoys(t,2)]);
+ game={
+  kind:"runner",target:t,correct:cw,player:{x:90,y:420,vx:0,vy:0,w:38,h:48,onGround:true},
+  platforms:opts.map((word,i)=>({x:420+i*170,y:390-(i%2)*80,w:140,h:28,word})),
+  obstacles:[{x:300,y:445,w:35,h:35},{x:760,y:445,w:35,h:35}],
+  over:false,won:false
+ };
+ function loop(){if(!game||game.kind!=="runner")return;updateRunner();drawRunner();raf=requestAnimationFrame(loop)}loop();
+}
+function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function updateRunner(){
+ if(game.over)return;
+ let p=game.player;
+ let left=keys["arrowleft"]||keys["a"],right=keys["arrowright"]||keys["d"];
+ p.vx=left?-4:right?4:0;
+ if((keys[" "]||keys["arrowup"]||keys["w"])&&p.onGround){p.vy=-11;p.onGround=false}
+ p.vy+=0.55;p.x+=p.vx;p.y+=p.vy;
+ p.x=Math.max(0,Math.min(canvas.width-p.w,p.x));
+ if(p.y+p.h>=480){p.y=480-p.h;p.vy=0;p.onGround=true}
+ for(let o of game.obstacles){
+  if(rectHit(p,o)){loseLife("💥 You hit an obstacle!");p.x=90;p.y=420;p.vy=0}
+ }
+ for(let pl of game.platforms){
+  let falling=p.vy>=0;
+  if(falling&&p.x+p.w>pl.x&&p.x<pl.x+pl.w&&p.y+p.h>=pl.y&&p.y+p.h<=pl.y+18){
+    p.y=pl.y-p.h;p.vy=0;p.onGround=true;
+    if(!game.won){
+     game.won=true;
+     if(pl.word===game.correct){
+      winPoints(30,`✅ ${pl.word} is correct! Great jump!`);
+      setTimeout(()=>{if(currentMode==="runner"){let s=score,l=lives;startRunner();score=s;lives=l;updateHUD()}},650)
+     }else{
+      loseLife(`❌ ${pl.word} does not match. Try another platform.`);
+      game.won=false;
+     }
+    }
+  }
+ }
+ if(p.y>canvas.height+50){loseLife("⬇ You fell!");p.x=90;p.y=420;p.vy=0}
+}
+function drawRunner(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ let grd=ctx.createLinearGradient(0,0,0,540);grd.addColorStop(0,"#38bdf8");grd.addColorStop(1,"#dbeafe");
+ ctx.fillStyle=grd;ctx.fillRect(0,0,960,540);
+ ctx.fillStyle="#166534";ctx.fillRect(0,480,960,60);
+ ctx.fillStyle="#7c2d12";
+ for(let o of game.obstacles)ctx.fillRect(o.x,o.y,o.w,o.h);
+ ctx.font="bold 22px Arial";ctx.textAlign="center";
+ for(let pl of game.platforms){
+  ctx.fillStyle="#334155";ctx.fillRect(pl.x,pl.y,pl.w,pl.h);
+  ctx.fillStyle="#fff";ctx.fillText(pl.word,pl.x+pl.w/2,pl.y-10);
+ }
+ let p=game.player;ctx.font="44px Arial";ctx.fillText("🧒",p.x+p.w/2,p.y+36);
+ ctx.font="bold 22px Arial";ctx.fillStyle="#0f172a";
+ ctx.fillText(`${game.target.type.toUpperCase()} ${game.target.vowel.toUpperCase()}`,canvas.width/2,34);
+}
+
+/* ---------- SPACE DEFENDER ---------- */
+function startSpace(){
+ currentMode="space";let t=targetPrompt();
+ startBase("🚀 Space Defender",t.label+" — move and shoot the correct word asteroid.");
+ setTouchButtons("space");
+ const cw=correctWord(t),opts=shuffle([cw,...decoys(t,3)]);
+ game={
+  kind:"space",target:t,correct:cw,ship:{x:450,y:470,w:60,h:40},
+  asteroids:opts.map((word,i)=>({x:120+i*210,y:60+(i%2)*60,w:110,h:70,word,vy:0.65+Math.random()*.35,alive:true})),
+  shots:[],cool:0,over:false
+ };
+ function loop(){if(!game||game.kind!=="space")return;updateSpace();drawSpace();raf=requestAnimationFrame(loop)}loop();
+}
+function updateSpace(){
+ if(game.over)return;
+ let s=game.ship;
+ if(keys["arrowleft"]||keys["a"])s.x-=5;
+ if(keys["arrowright"]||keys["d"])s.x+=5;
+ s.x=Math.max(0,Math.min(canvas.width-s.w,s.x));
+ game.cool=Math.max(0,game.cool-1);
+ if((keys[" "]||keys["arrowup"]||keys["w"])&&game.cool===0){
+  game.shots.push({x:s.x+s.w/2-3,y:s.y,w:6,h:16});game.cool=12;
+ }
+ game.shots.forEach(b=>b.y-=8);
+ game.shots=game.shots.filter(b=>b.y>-30);
+ for(let a of game.asteroids){
+  if(!a.alive)continue;
+  a.y+=a.vy;
+  if(a.y>540){
+   a.y=-80;
+   if(a.word===game.correct)loseLife(`☄️ The correct asteroid slipped past!`);
+  }
+  for(let b of game.shots){
+   if(a.alive&&rectHit(b,a)){
+    a.alive=false;b.y=-100;
+    if(a.word===game.correct){
+      winPoints(35,`💥 Direct hit! ${a.word} matches.`);
+      setTimeout(()=>{if(currentMode==="space"){let sc=score,li=lives;startSpace();score=sc;lives=li;updateHUD()}},650)
+    }else{
+      loseLife(`❌ ${a.word} was not the target sound.`);
+      setTimeout(()=>{a.alive=true;a.y=-70},500)
+    }
+   }
+  }
+ }
+}
+function drawSpace(){
+ ctx.clearRect(0,0,960,540);ctx.fillStyle="#020617";ctx.fillRect(0,0,960,540);
+ for(let i=0;i<80;i++){ctx.fillStyle=i%3===0?"#fff":"#64748b";ctx.fillRect((i*97)%960,(i*53)%540,2,2)}
+ ctx.font="bold 23px Arial";ctx.textAlign="center";ctx.fillStyle="#f8fafc";
+ ctx.fillText(`${game.target.type.toUpperCase()} ${game.target.vowel.toUpperCase()}`,480,30);
+ for(let a of game.asteroids)if(a.alive){
+  ctx.fillStyle="#475569";ctx.beginPath();ctx.ellipse(a.x+a.w/2,a.y+a.h/2,a.w/2,a.h/2,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#fff";ctx.font="bold 21px Arial";ctx.fillText(a.word,a.x+a.w/2,a.y+a.h/2+7);
+ }
+ ctx.fillStyle="#22d3ee";for(let b of game.shots)ctx.fillRect(b.x,b.y,b.w,b.h);
+ ctx.font="52px Arial";ctx.fillText("🚀",game.ship.x+game.ship.w/2,game.ship.y+35);
+}
+
+/* ---------- TEACHER EDITOR ---------- */
+function openTeacher(){
+ stopGame();show("teacherPanel");
+ let g=grade(),holder=document.getElementById("teacherGrid");holder.innerHTML="";
+ for(let type of ["short","long"])for(let v of ["a","e","i","o","u"]){
+  holder.innerHTML+=`<div class="editor"><b>${type.toUpperCase()} ${v.toUpperCase()}</b>
+   <textarea id="ed_${type}_${v}">${banks[g][type][v].join(", ")}</textarea></div>`;
+ }
+ document.getElementById("teacherMsg").textContent=`Editing ${g} word lists.`;
+}
+function saveTeacherWords(){
+ let g=grade();
+ for(let type of ["short","long"])for(let v of ["a","e","i","o","u"]){
+  let vals=document.getElementById(`ed_${type}_${v}`).value.split(",").map(x=>x.trim()).filter(Boolean);
+  if(vals.length)banks[g][type][v]=vals;
+ }
+ localStorage.setItem("vowelQuestBanks",JSON.stringify(banks));
+ document.getElementById("teacherMsg").textContent="✅ Saved on this device/browser.";
+}
+function resetTeacherWords(){
+ banks=JSON.parse(JSON.stringify(DEFAULT_BANKS));
+ localStorage.setItem("vowelQuestBanks",JSON.stringify(banks));
+ openTeacher();document.getElementById("teacherMsg").textContent="↩ Built-in lists restored.";
+}
+</script>
+</body>
+</html>
